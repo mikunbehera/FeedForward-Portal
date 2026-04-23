@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Register - FeedForward</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="center-box">
+  <div class="card">
+    <h2>Create Account</h2>
+
+    <input type="text" id="fullname" placeholder="Enter Full Name"><br>
+    <input type="email" id="email" placeholder="Enter Email"><br>
+    <input type="password" id="password" placeholder="Enter Password"><br>
+
+    <select id="role">
+      <option value="">Select Role</option>
+      <option value="donor">Donor</option>
+      <option value="ngo">NGO</option>
+      
+    </select><br><br>
+
+    <button onclick="registerUser()">Register</button>
+    <p class="back-link" onclick="goLogin()">Already have an account? Login</p>
+      <p class="back-link" onclick="goHome()">⬅ Back to Home</p>
+    
+   
+  </div>
+</div>
+
+<script type="module">
+  import { auth, db } from "./firebase.js";
+
+import { createUserWithEmailAndPassword } 
+from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+import { doc, setDoc } 
+from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+//=========== REGISTER=============
+window.registerUser = async function() {
+
+  const fullName = document.getElementById("fullname").value;
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+  const role = document.getElementById("role").value;
+
+  if (!fullName || !email || !password || !role) {
+    alert("Please fill all fields");
+    return;
+  }
+
+  try {
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+
+    // Save user info in Firestore
+    await setDoc(doc(db, "users", userCredential.user.uid), {
+      fullName: fullName,
+      email: email,
+      role: role
+    });
+
+    alert("Registration Successful ✅");
+
+    localStorage.setItem("userName", fullName);
+localStorage.setItem("role", role);   // 🔥 ADD THIS
+
+    // Redirect based on role
+if (role === "admin") {
+  window.location.href = "admin.html";
+} 
+else if (role === "ngo") {
+  window.location.href = "ngo.html";
+} 
+else {
+  window.location.href = "donor.html";
+}
+
+  } catch (error) {
+    alert(error.message);
+  }
+
+};
+
+const params = new URLSearchParams(window.location.search);
+const roleFromURL = params.get("role");
+
+if(roleFromURL === "admin"){
+
+   if(localStorage.getItem("allowAdminRegister") !== "true"){
+       alert("Unauthorized Access ❌");
+       window.location.href = "login.html";
+   }
+
+   document.getElementById("role").value = "admin";
+   document.getElementById("role").disabled = true;
+}
+
+localStorage.removeItem("allowAdminRegister");
+</script>
+<script>
+function goHome() {
+  window.location.href = "index.html";
+}
+function goLogin() {
+  window.location.href = "login.html";
+}
+</script>
+</body>
+</html>

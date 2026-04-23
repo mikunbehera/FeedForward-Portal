@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Login</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-page">
+<div class="bg-bubble"></div>
+<div class="center-box">
+  <div class="card">
+    <h2>Login</h2>
+    <input type="text" id="fullname" placeholder="Enter Full Name">
+    <input type="email" id="email" placeholder="Enter Email"><br>
+    <input type="password" id="password" placeholder="Enter Password"><br>
+    
+
+    <div class="button-group">
+   <button class="login-btn" onclick="loginUser()">Login</button>
+   <button class="google-btn" onclick="googleLogin()">
+  <img src="https://img.icons8.com/color/48/google-logo.png" class="google-icon">
+  <span>Login with Google</span>
+</button>
+<p class="back-link" onclick="goRegister()">Don't have an account? Register</p>
+    <p class="back-link" onclick="goHome()">⬅ Back to Home</p>
+   
+</div>
+
+  </div>
+</div>
+
+<script type="module">
+
+import { auth, db } from "./firebase.js";
+
+import { 
+  signInWithEmailAndPassword, 
+  GoogleAuthProvider, 
+  signInWithPopup 
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+import { doc, getDoc, setDoc } 
+from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+// login user function
+window.loginUser = async function() {
+
+  const fullName = document.getElementById("fullname").value;
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+
+  if (!fullName || !email || !password) {
+    alert("Please fill all fields");
+    return;
+  }
+
+  try {
+    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    const user = userCredential.user;
+
+    const userDoc = await getDoc(doc(db, "users", user.uid));
+
+    if (userDoc.exists()) {
+
+      const role = userDoc.data().role;
+      const name = userDoc.data().fullName;
+      
+      localStorage.setItem("role", role);
+      localStorage.setItem("userName", name);
+
+      if (role === "admin") {
+        window.location.href = "admin.html";
+      }
+      else if (role === "ngo") {
+        window.location.href = "ngo.html";
+      }
+      else {
+        window.location.href = "donor.html";
+      }
+
+    } else {
+      alert("User data not found!");
+    }
+
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
+window.googleLogin = async function() {
+
+  const provider = new GoogleAuthProvider();
+
+  try {
+
+    const result = await signInWithPopup(auth, provider);
+    const user = result.user;
+
+    const userDoc = await getDoc(doc(db, "users", user.uid));
+
+    if (!userDoc.exists()) {
+
+      await setDoc(doc(db, "users", user.uid), {
+        fullName: user.displayName,
+        email: user.email,
+        role: "donor"
+      });
+
+      localStorage.setItem("userName", user.displayName);
+
+      window.location.href = "donor.html";
+
+    } else {
+
+      const role = userDoc.data().role;
+const name = userDoc.data().fullName;
+
+localStorage.setItem("userName", name);
+localStorage.setItem("role", role);   // 🔥 ADD THIS
+
+      if (role === "admin") {
+        window.location.href = "admin.html";
+      }
+      else if (role === "ngo") {
+        window.location.href = "ngo.html";
+      }
+      else {
+        window.location.href = "donor.html";
+      }
+
+    }
+
+  } catch (error) {
+    alert(error.message);
+  }
+};
+</script>
+<script>
+function goHome() {
+  window.location.href = "index.html";
+}
+function goRegister() {
+  window.location.href = "register.html";
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>NGO Panel</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="donor">
+
+<div class="dashboard">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+    <h2>FeedForward</h2>
+    <a href="#">Dashboard</a>
+    <a href="#">Available Food</a>
+    <button onclick="logoutUser()">Logout</button>
+  </div>
+
+  <!-- 🔔 Notification -->
+  <div class="notification-panel" id="notificationPanel"></div>
+
+  <!-- MAIN -->
+  <div class="main-wrapper">
+
+   <div class="navbar">
+
+  <!-- LEFT: MENU -->
+  <div class="nav-left">
+    <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+  </div>
+
+  <!-- CENTER: LOGO -->
+  <div class="nav-center">
+    FeedForward
+  </div>
+
+  <!-- RIGHT: USER ICON -->
+  <div class="nav-right">
+    <div class="user-logo" id="userLogo">A</div>
+  </div>
+
+</div>
+<h2 style="margin:20px;">Available Donations</h2>
+  <div id="ngoDonations"></div>
+
+<script type="module">
+
+import { db, auth } from "./firebase.js";
+
+import { 
+  collection, query, where, onSnapshot, updateDoc, doc 
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+import { signOut, onAuthStateChanged } 
+from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+// ================= AUTH PROTECTION =================
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    window.location.href = "login.html";
+    return;
+  }
+
+  loadDonations();
+});
+
+// ================= LOAD DONATIONS =================
+function loadDonations() {
+
+  const q = query(
+    collection(db, "donations"),
+    where("status", "in", ["approved", "claimed"])
+  );
+
+  onSnapshot(q, (snapshot) => {
+
+    const container = document.getElementById("ngoDonations");
+    if (!container) return;
+    container.innerHTML = "";
+
+    snapshot.forEach(docSnap => {
+
+      const data = docSnap.data();
+
+      container.innerHTML += `
+        <div class="donation-card">
+          <img src="${data.image}">
+          <div class="donation-content">
+
+            <h3>${data.title}</h3>
+            <p><b>Qty:</b> ${data.quantity}</p>
+
+            <p>📍 ${data.location || "No location"}</p>
+            <p>📞 ${data.phone || "No contact"}</p>
+            <p>⏰ Pickup: ${data.pickupTime || "Not set"}</p>
+            <p>🥗 Freshness: ${data.freshness || "N/A"}</p>
+
+            <p>Status: 
+              <span class="status-${data.status}">
+                ${data.status}
+              </span>
+            </p>
+
+            <p>
+              📦 ${
+                data.claimedByName 
+                ? "Claimed by: " + data.claimedByName 
+                : "Not claimed"
+              }
+            </p>
+
+            ${
+              data.status === "approved"
+              ? `<button onclick="claimFood('${docSnap.id}')">Claim</button>`
+
+              : data.claimedBy === auth.currentUser.uid
+              ? `<button onclick="cancelClaim('${docSnap.id}')">Cancel</button>`
+
+              : `<p>Already claimed</p>`
+            }
+
+            <!-- 📍 OPEN MAP BUTTON -->
+            ${
+              data.location
+              ? `<button onclick="openMap('${data.location}')">Open Map</button>`
+              : ""
+            }
+
+          </div>
+        </div>
+      `;
+    });
+
+  });
+}
+
+// ================= CLAIM =================
+window.claimFood = async (id) => {
+
+  await updateDoc(doc(db, "donations", id), {
+    status: "claimed",
+    claimedBy: auth.currentUser.uid,
+    claimedByName: localStorage.getItem("userName"),
+    claimNotified: false
+  });
+
+  addNotification("📦 You claimed food successfully!");
+};
+
+// ================= CANCEL =================
+window.cancelClaim = async (id) => {
+
+  await updateDoc(doc(db, "donations", id), {
+    status: "approved",
+    claimedBy: "",
+    claimedByName: ""
+  });
+
+  addNotification("❌ Claim cancelled");
+};
+
+// ================= MAP =================
+window.openMap = function(location) {
+  const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
+  window.open(url, "_blank");
+};
+
+// ================= NOTIFICATION =================
+function addNotification(message) {
+
+  const panel = document.getElementById("notificationPanel");
+
+  const item = document.createElement("div");
+  item.className = "notification-item";
+  item.innerText = message;
+
+  panel.prepend(item);
+}
+
+// ================= LOGOUT =================
+window.logoutUser = () => {
+  signOut(auth);
+  localStorage.clear();
+  window.location.href = "login.html";
+};
+
+// ================= SIDEBAR =================
+window.toggleSidebar = function() {
+  document.getElementById("sidebar").classList.toggle("active");
+};
+
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const name = localStorage.getItem("userName");
+  const logo = document.getElementById("userLogo");
+
+  if (name && logo) {
+    logo.innerText = name.trim().charAt(0).toUpperCase();
+  }
+});
+</script>
+
+
+</body>
+</html>

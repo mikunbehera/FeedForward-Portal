@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Admin Panel</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="admin">
+
+<div class="dashboard">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+    <h3>Admin Panel</h3>
+    <a href="#">Dashboard</a>
+    <a href="#">All Donations</a>
+    <a href="#">Users</a>
+    <button onclick="logoutUser()">Logout</button>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-content">
+
+    <div class="navbar">
+
+  <!-- LEFT: MENU -->
+  <div class="nav-left">
+    <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+  </div>
+
+  <!-- CENTER: LOGO -->
+  <div class="nav-center">
+    FeedForward
+  </div>
+
+  <!-- RIGHT: USER ICON -->
+  <div class="nav-right">
+    <div class="user-logo" id="userLogo">A</div>
+  </div>
+
+</div>
+
+    <h2 id="welcomeText">Welcome 👋</h2>
+
+    <!-- CARDS -->
+    <div class="admin-cards">
+      <div class="card-box">
+        <h3>Total Users</h3>
+        <p id="totalUsers">0</p>
+      </div>
+
+      <div class="card-box">
+        <h3>Pending Donations</h3>
+        <p id="pendingDonations">0</p>
+      </div>
+
+      <div class="card-box">
+        <h3>Approved Donations</h3>
+        <p id="approvedDonations">0</p>
+      </div>
+    </div>
+
+    <!-- DONATIONS -->
+    <h2 style="margin-top:30px;">All Donations</h2>
+    <div id="donationList"></div>
+
+  </div>
+</div>
+
+<!-- ================= JS ================= -->
+
+<script type="module">
+
+// 🔐 Role Check
+if(localStorage.getItem("role") !== "admin"){
+  alert("You are not authorized ❌");
+  window.location.href = "login.html";
+}
+
+// ✅ IMPORT FROM firebase.js (CLEAN WAY)
+import { db, auth } from "./firebase.js";
+
+import { 
+  collection, getDocs, updateDoc, doc 
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+import { onAuthStateChanged } 
+from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+// 🔐 Auth Check
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    alert("Please login!");
+    window.location.href = "login.html";
+  }
+});
+
+// 🚀 LOAD DASHBOARD (Counts + Cards)
+async function loadDashboard() {
+
+  const donationList = document.getElementById("donationList");
+  donationList.innerHTML = "";
+
+  const usersSnap = await getDocs(collection(db, "users"));
+  document.getElementById("totalUsers").innerText = usersSnap.size;
+
+  const donationSnap = await getDocs(collection(db, "donations"));
+
+  let pending = 0;
+  let approved = 0;
+
+  donationSnap.forEach((docSnap) => {
+    const data = docSnap.data();
+
+    if (data.status === "pending") pending++;
+    if (data.status === "approved") approved++;
+
+    const imageHtml = data.image
+      ? `<img src="${data.image}">`
+      : `<div class="no-image">No Image</div>`;
+
+    donationList.innerHTML += `
+      <div class="food-card">
+        ${imageHtml}
+        <div class="food-content">
+          <h3>${data.title}</h3>
+          <p>Qty: ${data.quantity}</p>
+          <p>Status: <span class="status-${data.status}">${data.status}</span></p>
+
+          <div class="btn-group">
+            <button class="approve" onclick="approveDonation('${docSnap.id}')">Approve</button>
+            <button class="reject" onclick="rejectDonation('${docSnap.id}')">Reject</button>
+          </div>
+        </div>
+      </div>
+    `;
+  });
+
+  // Update cards
+  document.getElementById("pendingDonations").innerText = pending;
+  document.getElementById("approvedDonations").innerText = approved;
+}
+
+// ✅ Approve (with notification support)
+window.approveDonation = async function(id) {
+  await updateDoc(doc(db, "donations", id), {
+    status: "approved",
+    notified: false   // 🔔 important for donor popup
+  });
+
+  alert("Approved ✅");
+  loadDashboard();
+};
+
+// ❌ Reject
+window.rejectDonation = async function(id) {
+  await updateDoc(doc(db, "donations", id), {
+    status: "rejected"
+  });
+
+  alert("Rejected ❌");
+  loadDashboard();
+};
+
+// 🔁 Load
+loadDashboard();
+
+</script>
+
+<!-- NORMAL JS -->
+<script>
+
+// 👋 Welcome Name
+const name = localStorage.getItem("userName");
+if (name) {
+  document.getElementById("welcomeText").innerText = "Welcome, " + name + " 👋";
+}
+
+// 🚪 Logout
+function logoutUser() {
+  localStorage.clear();
+  window.location.href = "login.html";
+}
+
+// ☰ Sidebar Toggle
+function toggleSidebar() {
+  document.getElementById("sidebar").classList.toggle("active");
+}
+
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const name = localStorage.getItem("userName");
+  const logo = document.getElementById("userLogo");
+
+  if (name && logo) {
+    logo.innerText = name.trim().charAt(0).toUpperCase();
+  }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Donor Page</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="donor">
+
+<div class="dashboard">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+    <h2>FeedForward</h2>
+    <a href="#">Dashboard</a>
+    <a href="#">My Donations</a>
+    <a href="#">Profile</a>
+    <button onclick="logoutUser()">Logout</button>
+  </div>
+
+  <!-- live notification -->
+   <div class="notification-panel" id="notificationPanel"></div>
+
+  <!-- MAIN -->
+  <div class="main-wrapper">
+
+   <div class="navbar">
+
+  <!-- LEFT: MENU -->
+  <div class="nav-left">
+    <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+  </div>
+
+  <!-- CENTER: LOGO -->
+  <div class="nav-center">
+    FeedForward
+  </div>
+
+  <!-- RIGHT: USER ICON -->
+  <div class="nav-right">
+    <div class="user-logo" id="userLogo"></div>
+  </div>
+
+</div>
+
+    <!-- FORM CARD CENTER -->
+    <div class="form-container">
+      <div class="card">
+        <h2>Donate Food</h2>
+
+        <input type="text" id="title" placeholder="Food Title">
+        <input type="text" id="quantity" placeholder="Quantity">
+        <input type="file" id="image">
+        <input type="text" id="location" placeholder="Pickup Location">
+        <input type="tel" id="phone" placeholder="Enter valid 10-digit Mobile Number" 
+        maxlength="10"
+        oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+        >
+        <input type="time" id="pickupTime" min="06:00" max="22:00">
+
+<!-- ✅ FRESHNESS -->
+<select id="freshness">
+  <option value="">Food Freshness</option>
+  <option value="Fresh">Fresh</option>
+  <option value="Medium">Medium</option>
+  <option value="Low">Low</option>
+</select>
+
+        <button onclick="uploadDonation()">Submit</button>
+      </div>
+    </div>
+
+
+<!-- MY DONATIONS -->
+<h2 style="margin-top:40px;">My Donations</h2>
+<div id="myDonations"></div>
+
+ </div>
+</div>
+
+
+
+<!-- ================= JS ================= -->
+<script type="module">
+
+import { db, auth } from "./firebase.js";
+
+import { 
+  collection, addDoc, onSnapshot, query, where 
+} from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+import { signOut, onAuthStateChanged } 
+from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+
+// ================= AUTH SAFE LOAD =================
+onAuthStateChanged(auth, (user) => {
+
+  if (!user) {
+    window.location.href = "login.html";
+    return;
+  }
+
+  loadMyDonations(user.uid);
+});
+
+// ================= UPLOAD =================
+window.uploadDonation = async function() {
+
+  const title = document.getElementById("title").value;
+  const quantity = document.getElementById("quantity").value;
+  const location = document.getElementById("location").value;
+  const phone = document.getElementById("phone").value;
+  const pickupTime = document.getElementById("pickupTime").value;   // ✅ NEW
+  const freshness = document.getElementById("freshness").value;     // ✅ NEW
+  const file = document.getElementById("image").files[0];
+
+ if (!title || !quantity || !file || !pickupTime || !freshness || !phone) {
+  alert("Fill all fields ❗");
+  return;
+}
+
+// 📞 Phone validation (10 digits only)
+if (!/^[6-9]\d{9}$/.test(phone)) {
+  alert("Enter valid 10-digit mobile number ❗");
+  return;
+}
+
+// ⏰ Time validation
+if (pickupTime < "06:00" || pickupTime > "22:00") {
+  alert("Pickup time must be between 6:00 AM and 10:00 PM ❗");
+  return;
+}
+
+  const reader = new FileReader();
+
+  reader.onload = async function(e) {
+
+    await addDoc(collection(db, "donations"), {
+      title,
+      quantity,
+      location,
+      phone,
+      pickupTime,   // ✅ SAVE
+      freshness,    // ✅ SAVE
+      image: e.target.result,
+      status: "pending",
+      userId: auth.currentUser.uid,
+      createdAt: new Date()
+    });
+
+    alert("Donation Submitted ✅");
+
+    // CLEAR FORM
+    document.getElementById("title").value = "";
+    document.getElementById("quantity").value = "";
+    document.getElementById("location").value = "";
+    document.getElementById("phone").value = "";
+    document.getElementById("pickupTime").value = "";
+    document.getElementById("freshness").value = "";
+    document.getElementById("image").value = "";
+
+  };
+
+  reader.readAsDataURL(file);
+};
+
+// ================= LOAD DONATIONS =================
+function loadMyDonations(userId) {
+
+  const q = query(
+    collection(db, "donations"),
+    where("userId", "==", userId)
+  );
+
+  onSnapshot(q, (snapshot) => {
+
+    const container = document.getElementById("myDonations");
+    container.innerHTML = "";
+
+    snapshot.forEach(docSnap => {
+      const data = docSnap.data();
+
+      container.innerHTML += `
+        <div class="donation-card">
+          <img src="${data.image}">
+          <div class="donation-content">
+            <h3>${data.title}</h3>
+            <p>Qty: ${data.quantity}</p>
+            <p>📍 ${data.location || "N/A"}</p>
+            <p>📞 ${data.phone || "N/A"}</p>
+            <p>⏰ ${data.pickupTime || "N/A"}</p>
+            <p>🥗 ${data.freshness || "N/A"}</p>
+            <p class="status-${data.status}">${data.status}</p>
+          </div>
+        </div>
+      `;
+    });
+
+  });
+}
+
+// ================= LOGOUT =================
+window.logoutUser = () => {
+  signOut(auth);
+  localStorage.clear();
+  window.location.href = "login.html";
+};
+
+// ==============Toggle Sidebar function============
+window.toggleSidebar = function() {
+  document.getElementById("sidebar").classList.toggle("active");
+};
+
+</script>
+
+<!-- Welcome -->
+<script>
+const name = localStorage.getItem("userName");
+const welcome = document.getElementById("welcomeText");
+
+if (name && welcome) {
+  welcome.innerText = "Welcome, " + name + " 👋";
+}
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const name = localStorage.getItem("userName");
+  const logo = document.getElementById("userLogo");
+
+  if (name && logo) {
+    logo.innerText = name.trim().charAt(0).toUpperCase();
+  }
+});
+</script>
+
+
+</body>
+</html>
